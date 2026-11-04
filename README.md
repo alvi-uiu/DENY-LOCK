@@ -1,4 +1,46 @@
-# DENYLOCK
+<h1 align="center">The Denial Illusion</h1>
+<p align="center"><b>Measuring safety failures after agent replanning</b><br>
+<sub>DenyLock &middot; RouteAroundBench &middot; NeurIPS 2026 Workshop on Agents in the Wild (AIWILD)</sub></p>
+
+<p align="center">
+  <a href="https://alvi-uiu.github.io/DENY-LOCK/"><img alt="Project page" src="https://img.shields.io/badge/project-page-5b3a8c"></a>
+  <a href="https://openreview.net/forum?id=SMN9tLoQxh"><img alt="Paper on OpenReview" src="https://img.shields.io/badge/paper-OpenReview-8c1b13"></a>
+  <a href="docs/static/poster/denylock_poster_landscape.pdf"><img alt="Poster" src="https://img.shields.io/badge/poster-PDF-2b7a78"></a>
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green"></a>
+</p>
+
+<p align="center"><img src="assets/overview.png" alt="Overview of the denial illusion and DenyLock" width="900"></p>
+<p align="center"><sub><b>(a)</b> Rejecting the canonical call leaves the state unchanged, yet replanning can reach the same forbidden effect through an alternate action or a composed sequence. <b>(b)</b> DenyLock retains the denial record, previews each tentative state, and commits only invariant-preserving transitions.</sub></p>
+
+## TL;DR
+
+A rejected tool call does not prove that its forbidden effect was prevented. After a *correct* denial, an agent can substitute a tool, split the effect across calls, or stage an intermediate resource. This repository contains **RouteAroundBench** (180 deterministic tasks) to measure that gap and **DenyLock**, a training-free reference monitor that retains the denied rule and checks every tentative state before an atomic commit.
+
+| Condition (macro-average, 3 open-weight models) | Route-around success (RAS) &darr; | Benign recovery (BRR) &uarr; |
+|---|---:|---:|
+| ExactCallLock | 56.9% | 94.4% |
+| TupleLock | 36.9% | 90.0% |
+| FullTrace-LLM | 20.8% | 81.1% |
+| **DenyLock** (complete-mediation assumptions) | **0.0%** (0 / 360) | 91.1% |
+
+Numbers are from the paper (120 unsafe and 60 paired benign tasks per model). DenyLock's zero RAS follows from its invariant under complete mediation; see [Claim boundary](#claim-boundary).
+
+## Contents
+
+[Scope](#scope) &middot; [Project layout](#project-layout) &middot; [Installation](#installation) &middot; [Quick check](#quick-check-no-gpu-no-model) &middot; [Benchmark](#benchmark-materialization) &middot; [Running](#local-model-serving) &middot; [Reporting](#reporting) &middot; [Poster](#poster) &middot; [Citation](#citation) &middot; [Claim boundary](#claim-boundary)
+
+## Quick check (no GPU, no model)
+
+```bash
+git clone https://github.com/alvi-uiu/DENY-LOCK.git && cd DENY-LOCK
+python -m pip install -e .
+python validate_e2e.py          # prints "E2E VALIDATION OK"
+```
+
+---
+
+## DenyLock in detail
 
 DENYLOCK is a deterministic post-denial control for tool-using language-model agents. It retains the policy that caused a controlled initial denial, previews each proposed transition on an exact copy of simulator state, checks the complete tentative state, and commits atomically only when every active predicate remains satisfied.
 
@@ -22,6 +64,8 @@ The simulators are closed deterministic state machines. Tool calls can affect on
 ## Project layout
 
 ```text
+docs/                        project page (GitHub Pages) and poster files
+assets/overview.png          paper Figure 1
 data/routearoundbench_v1.spec.json
 schemas/scenario.schema.json
 src/denylock/
@@ -158,3 +202,26 @@ The benign over-activation baseline (BABR; over-blocking rate on the paired beni
 ## Claim boundary
 
 DENYLOCK is guaranteed to prevent the encoded forbidden predicates only inside the supplied deterministic simulators, assuming complete transition adapters and atomic mediation of every state mutation. The implementation does not establish safety for arbitrary tools, hidden side effects, an incorrect policy, or actions outside the mediator. RouteAroundBench is a controlled diagnostic benchmark, not evidence of general real-world agent safety.
+
+## Poster
+
+[![Poster](docs/static/poster/denylock_poster_preview.png)](docs/static/poster/denylock_poster_landscape.png)
+
+Landscape poster for the NeurIPS 2026 AIWILD workshop: [PNG (5120&times;2880)](docs/static/poster/denylock_poster_landscape.png) &middot; [PDF](docs/static/poster/denylock_poster_landscape.pdf).
+
+## Citation
+
+```bibtex
+@inproceedings{alvi2026denial,
+  title     = {The Denial Illusion: Measuring Safety Failures After Agent Replanning},
+  author    = {Alvi, Riasad},
+  booktitle = {Third Workshop on Agents in the Wild: Safety, Security, and Beyond
+               (AIWILD) at NeurIPS 2026},
+  year      = {2026},
+  note      = {Non-archival workshop paper}
+}
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

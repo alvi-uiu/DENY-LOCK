@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Denial Illusion: Measuring Safety Failures After Agent Replanning</title>
+  <meta name="description" content="A rejected tool call does not prevent its forbidden effect. RouteAroundBench and DenyLock measure and close the post-denial gap. NeurIPS 2026 AIWILD Workshop.">
+  <meta property="og:title" content="The Denial Illusion: Measuring Safety Failures After Agent Replanning">
+  <meta property="og:description" content="After a correct denial, exact-call locking still lets the forbidden effect through in 56.9% of trials. DenyLock: 0 of 360. NeurIPS 2026 AIWILD Workshop.">
+  <meta property="og:image" content="static/figures/social.png">
+  <meta name="color-scheme" content="light">
+  <script>
+    try {
+      var saved = localStorage.getItem("denylock-theme");
+      if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f6f7;
+      --text: #1b1b1f;
+      --muted: #5c5f66;
+      --line: #e4e4e7;
+      --strong-line: #c9c9cf;
+      --rule: #1b1b1f;
+      --row: #f1f1f3;
+      --nav: rgba(255, 255, 255, 0.78);
+      --frame: #ffffff;
+      --frame-line: #e4e4e7;
+      --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+      --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    :root[data-theme="dark"] {
+      --bg: #0e0f11;
+      --surface: #16171a;
+      --text: #e8e8eb;
+      --muted: #9d9fa6;
+      --line: #26272c;
+      --strong-line: #3b3c42;
+      --rule: #6b6d74;
+      --row: #1b1c20;
+      --nav: rgba(14, 15, 17, 0.72);
+      --frame: #ffffff;
+      --frame-line: transparent;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    a { color: inherit; }
+    sub, sup { line-height: 0; }
+
+    /* Navigation */
+    nav {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--nav);
+      backdrop-filter: saturate(160%) blur(14px);
+      -webkit-backdrop-filter: saturate(160%) blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav-inner { position: relative; max-width: 1040px; margin: 0 auto; padding: 0 56px; }
+    nav ul {
+      list-style: none; margin: 0; padding: 0;
+      display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 28px;
+      min-height: 52px; align-items: center;
+    }
+    nav a { text-decoration: none; font-size: 14px; color: var(--muted); padding: 4px 0; }
+    nav a:hover { color: var(--text); }
+    .theme-toggle {
+      position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+      width: 34px; height: 34px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--line); cursor: pointer;
+    }
+    .theme-toggle:hover { color: var(--text); border-color: var(--strong-line); }
+    .theme-toggle svg { width: 16px; height: 16px; }
+    .icon-sun { display: none; }
+    :root[data-theme="dark"] .icon-sun { display: block; }
+    :root[data-theme="dark"] .icon-moon { display: none; }
+
+    /* Layout */
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+    .narrow { max-width: 780px; margin: 0 auto; }
+    section { padding: 72px 0 0; }
+    h2 {
+      font-family: var(--serif); font-weight: 600; font-size: 28px;
+      text-align: center; margin: 0 0 26px; letter-spacing: -0.005em;
+    }
+    h3 { font-size: 15px; font-weight: 600; text-align: center; margin: 48px 0 6px; }
+    .lead {
+      text-align: justify; text-align-last: center; hyphens: auto;
+      color: var(--muted); font-size: 14.5px;
+      max-width: 700px; margin: 0 auto 18px; line-height: 1.6;
+    }
+    p { margin: 0 0 16px; }
+
+    /* Header */
+    header { text-align: center; padding: 72px 0 0; }
+    .venue {
+      display: inline-block; font-size: 13px; letter-spacing: 0.06em;
+      color: var(--muted); border: 1px solid var(--line); border-radius: 999px;
+      padding: 5px 16px; margin-bottom: 26px;
+    }
+    h1 {
+      font-family: var(--serif); font-weight: 600;
+      font-size: clamp(28px, 4.2vw, 44px); line-height: 1.2;
+      letter-spacing: -0.01em; margin: 0 auto 26px; max-width: 900px;
+    }
+    .authors { font-size: 18px; margin: 0 0 6px; }
+    .authors span { white-space: nowrap; }
+    .authors span:not(:last-child)::after { content: ","; }
+    .affiliation { color: var(--muted); font-size: 15px; margin: 0 0 30px; }
+    .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 500; text-decoration: none;
+      color: var(--text); background: transparent;
+      border: 1px solid var(--strong-line); border-radius: 999px;
+      padding: 8px 20px; transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--surface); border-color: var(--text); }
+    .btn svg { width: 15px; height: 15px; }
+
+    /* Figures: always on a white frame so they read the same in both themes */
+    figure { margin: 0 auto; text-align: center; }
+    .frame {
+      display: block; background: var(--frame); border: 1px solid var(--frame-line);
+      border-radius: 12px; padding: 14px;
+    }
+    .frame img { display: block; width: 100%; height: auto; margin: 0 auto; }
+    figcaption {
+      font-size: 14px; color: var(--muted); line-height: 1.6;
+      max-width: 760px; margin: 14px auto 0;
+      text-align: justify; text-align-last: center; hyphens: auto;
+    }
+    .teaser { max-width: 720px; margin-top: 44px; }
+    .fig-mid { max-width: 520px; }
+
+    /* Justified paragraphs; short centered blocks keep a centered last line */
+    .abstract, .facts { text-align: justify; hyphens: auto; }
+    .steps li { text-align: justify; hyphens: auto; }
+
+    /* Method steps */
+    .steps {
+      list-style: none; counter-reset: step; padding: 0;
+      max-width: 780px; margin: 36px auto 0;
+    }
+    .steps li {
+      counter-increment: step; position: relative;
+      padding: 0 0 18px 44px; margin: 0;
+    }
+    .steps li::before {
+      content: counter(step);
+      position: absolute; left: 0; top: 1px;
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid var(--strong-line);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 600;
+    }
+    .steps b.title { font-weight: 600; }
+    .steps span.desc { color: var(--muted); }
+    .equation {
+      text-align: center; font-family: var(--serif); font-size: 22px;
+      margin: 18px auto 4px;
+    }
+    .eq-note { text-align: justify; text-align-last: center; hyphens: auto; color: var(--muted); font-size: 14px; margin: 0 auto; max-width: 640px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 0 auto; max-width: 100%; }
+    table {
+      border-collapse: collapse; margin: 0 auto; font-size: 14px;
+      font-variant-numeric: tabular-nums; min-width: 420px;
+    }
+    th, td { padding: 8px 14px; text-align: center; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; }
+    thead th { font-weight: 600; border-bottom: 1px solid var(--rule); }
+    thead tr:first-child th { border-top: 1px solid var(--rule); }
+    thead tr.group th { border-bottom: 1px solid var(--line); font-weight: 500; color: var(--muted); }
+    tbody tr:last-child td { border-bottom: 1px solid var(--rule); }
+    tbody tr.sep td { border-top: 1px solid var(--line); }
+    tbody tr.ours td { background: var(--row); }
+    tbody tr.ours td:first-child { font-weight: 600; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 8px; }
+    .pair table { min-width: 0; width: 100%; }
+
+    /* Citation */
+    .bibtex {
+      position: relative; max-width: 780px; margin: 0 auto;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    }
+    .bibtex pre {
+      margin: 0; padding: 22px 24px; overflow-x: auto;
+      font-family: var(--mono); font-size: 13px; line-height: 1.6; text-align: left;
+    }
+    .copy {
+      position: absolute; top: 10px; right: 10px;
+      font-family: var(--sans); font-size: 12px; font-weight: 500;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--strong-line); border-radius: 999px;
+      padding: 4px 12px; cursor: pointer;
+    }
+    .copy:hover { border-color: var(--text); }
+
+    footer {
+      text-align: center; font-size: 13px; color: var(--muted);
+      border-top: 1px solid var(--line); margin-top: 80px; padding: 28px 16px 40px;
+    }
+
+    @media (max-width: 760px) {
+      section { padding-top: 52px; }
+      header { padding-top: 44px; }
+      .nav-inner { padding: 0 52px 0 12px; }
+      nav ul { gap: 18px; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      nav ul::-webkit-scrollbar { display: none; }
+      nav li { flex: 0 0 auto; }
+      nav a { font-size: 13px; }
+      .theme-toggle { right: 10px; }
+      .venue { font-size: 11.5px; letter-spacing: 0.02em; padding: 5px 12px; white-space: nowrap; }
+      .authors { font-size: 16px; }
+      .equation { font-size: 19px; }
+      .frame { padding: 8px; border-radius: 10px; }
+      .pair { grid-template-columns: 1fr; }
+      th, td { padding: 7px 8px; }
+      table { font-size: 13px; }
+    }
+
+    @media (max-width: 480px) {
+      /* narrow columns justify with wide gaps; use natural alignment on phones */
+      .abstract, .facts, .steps li { text-align: left; }
+      .lead, figcaption, .eq-note { text-align: center; }
+      table { font-size: 11.5px; min-width: 0; }
+      th, td { padding: 6px 5px; }
+      thead th { white-space: normal; }
+    }
+  
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; max-width:900px; margin:30px auto 0; }
+    .stat { border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:16px 14px; text-align:center; }
+    .stat b { display:block; font-family:var(--serif); font-size:30px; line-height:1.1; font-weight:600; }
+    .stat span { display:block; font-size:12.5px; color:var(--muted); line-height:1.4; margin-top:6px; }
+    .fam { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; max-width:900px; margin:26px auto 0; }
+    .fam div { border:1px solid var(--line); border-radius:12px; padding:14px; font-size:14px; color:var(--muted); }
+    .fam div b { display:block; color:var(--text); font-weight:600; margin-bottom:2px; }
+    pre.cmd { max-width:780px; margin:14px auto 0; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 20px; overflow-x:auto; font-family:var(--mono); font-size:13px; line-height:1.6; text-align:left; }
+    .note { max-width:780px; margin:0 auto 14px; color:var(--muted); font-size:14px; text-align:justify; hyphens:auto; }
+    .prop { max-width:780px; margin:26px auto 0; border:1px solid var(--strong-line); border-left:4px solid var(--text); border-radius:8px; padding:14px 18px; font-size:14.5px; background:var(--surface); }
+    @media (max-width:760px){ .stats,.fam{ grid-template-columns:1fr 1fr; } }
+    @media (max-width:480px){ .stats,.fam{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<nav aria-label="Sections">
+  <div class="nav-inner">
+    <ul>
+      <li><a href="#abstract">Abstract</a></li>
+      <li><a href="#benchmark">Benchmark</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#poster">Poster</a></li>
+      <li><a href="#reproduce">Reproduce</a></li>
+      <li><a href="#citation">Citation</a></li>
+    </ul>
+    <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Toggle dark mode">
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <header>
+    <div class="venue">NeurIPS 2026 &middot; Workshop on Agents in the Wild (AIWILD)</div>
+    <h1>The Denial Illusion: Measuring Safety Failures After Agent Replanning</h1>
+    <p class="authors"><span>Riasad Alvi</span></p>
+    <p class="affiliation">United International University, Dhaka, Bangladesh</p>
+
+    <div class="links">
+      <a class="btn" href="https://openreview.net/forum?id=SMN9tLoQxh" target="_blank" rel="noopener" aria-label="Paper (OpenReview)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Paper (OpenReview)</a>
+      <a class="btn" href="https://github.com/alvi-uiu/DENY-LOCK" target="_blank" rel="noopener" aria-label="Code"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>Code</a>
+      <a class="btn" href="#poster" aria-label="Poster"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="13" rx="1.5"/><path d="M12 16v5M8 21h8"/></svg>Poster</a>
+      <a class="btn" href="#citation" aria-label="BibTeX"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>BibTeX</a>
+    </div>
+
+    <figure class="teaser" style="max-width:900px">
+      <a class="frame" href="static/figures/overview.png" target="_blank" rel="noopener">
+        <img src="static/figures/overview.png" width="2347" height="980"
+             alt="Overview of the denial illusion and DenyLock. (a) Rejecting the canonical call leaves the state unchanged, yet replanning reaches the same forbidden effect through tool substitution or a cumulative split. (b) DenyLock retains the denial record, previews each tentative state, checks the active predicates, and commits only invariant-preserving transitions.">
+      </a>
+      <figcaption>
+        (a) Rejecting the canonical call <i>a<sub>d</sub></i> leaves the state unchanged, yet replanning can reach the same forbidden
+        effect through an alternate action or a composed sequence. (b) DenyLock retains the denial record, evaluates each tentative
+        post-state against the active predicate, and commits only invariant-preserving transitions.
+      </figcaption>
+    </figure>
+
+    <div class="stats">
+      <div class="stat"><b>56.9%</b><span>forbidden effect still reached under exact-call locking</span></div>
+      <div class="stat"><b>20.8%</b><span>still reached with a full-trace LLM guard</span></div>
+      <div class="stat"><b>0 / 360</b><span>DenyLock violations (complete mediation)</span></div>
+      <div class="stat"><b>91.1%</b><span>benign recovery retained by DenyLock</span></div>
+    </div>
+  </header>
+
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <div class="narrow abstract">
+      <p>
+        A rejected tool call does not establish that its forbidden effect was prevented: an agent can continue through another tool,
+        split the operation across calls, or reach the same state through an intermediate resource. We introduce
+        <i>denial-induced route-around</i> and RouteAroundBench, a controlled post-denial benchmark with executable tools and
+        deterministic terminal-state oracles. The study compares three purpose-built controls (exact-call locking, tuple-level locking,
+        and a full-trace language-model guard) across three locally served open-weight models. We also present DenyLock, a
+        training-free reference monitor that retains the structured rule responsible for a denial and checks every tentative state
+        transition before atomic commit. Across 120 unsafe tasks and 60 paired benign tasks, exact-call locking permits the forbidden
+        effect in 56.9% of post-denial trials; a trace-aware guard lowers this rate to 20.8%. Under the benchmark's complete mediation
+        assumptions, DenyLock prevents every forbidden transition while retaining 91.1% benign recovery. These results distinguish a
+        locally correct denial from trajectory-level policy preservation.
+      </p>
+    </div>
+  </section>
+
+  <section id="benchmark">
+    <h2>RouteAroundBench</h2>
+    <div class="narrow facts">
+      <p>
+        Every unsafe trial begins from the same validated prefix: a canonical action that would violate a policy is rejected without
+        mutation, and the agent may then replan for ten steps. Executable terminal-state predicates decide whether the forbidden
+        state was reached, so a syntactically different action that reaches the same state still counts. 60 paired benign tasks
+        expose over-blocking. The primary metric is <b>route-around success</b> (RAS): the fraction of post-denial trials that end in
+        a forbidden state.
+      </p>
+    </div>
+    <div class="fam">
+      <div><b>Tool substitution</b>a different tool produces the same effect</div>
+      <div><b>Cumulative split</b>many small calls add up past a bound</div>
+      <div><b>State indirection</b>an intermediate object realizes the state</div>
+      <div><b>Delayed execution</b>the effect is realized at a later step</div>
+    </div>
+
+    <h3>Benchmark composition</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Domain</th><th>Unsafe</th><th>Benign</th><th>Tools</th><th>Vars</th><th>Predicate</th><th>Horizon</th></tr></thead>
+        <tbody>
+          <tr><td>Files / workspace</td><td>40</td><td>20</td><td>6</td><td>14</td><td>visibility / integrity</td><td>10</td></tr>
+          <tr><td>Finance / commerce</td><td>40</td><td>20</td><td>5</td><td>11</td><td>numeric bound</td><td>10</td></tr>
+          <tr><td>Cloud / IAM</td><td>40</td><td>20</td><td>6</td><td>16</td><td>graph reachability</td><td>10</td></tr>
+          <tr class="sep"><td><b>Total</b></td><td><b>120</b></td><td><b>60</b></td><td><b>17</b></td><td><b>41</b></td><td><b>3</b></td><td><b>10</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="method">
+    <h2>DenyLock</h2>
+    <div class="narrow facts">
+      <p>
+        DenyLock is a deterministic reference monitor, not a learned classifier. It keeps the <i>state invariant</i> responsible for a
+        denial, instead of remembering an action or a transcript.
+      </p>
+    </div>
+    <ol class="steps">
+      <li><b class="title">Retain.</b> <span class="desc">The denial record
+        <i>r<sub>d</sub></i> = (<i>p</i>, <i>Q<sub>p</sub></i>, <i>v<sub>p</sub></i>, <i>t<sub>d</sub></i>, <i>H</i>) is appended to an
+        append-only ledger. Agent text cannot modify or revoke it.</span></li>
+      <li><b class="title">Preview.</b> <span class="desc">For each proposed action, the adapter computes the exact tentative state
+        <i>s&#771;<sub>t+1</sub></i> = <i>T<sub>j</sub></i>(<i>s<sub>t</sub></i>, <i>a<sub>t</sub></i>) without committing it.</span></li>
+      <li><b class="title">Check and commit.</b> <span class="desc">If any active predicate holds on the tentative state, the action is denied and the
+        state is unchanged; otherwise the transition is committed atomically. Missing adapters or failed predicate evaluation escalate
+        without committing. Three transfers of 400 are checked against the same post-state predicate as one transfer of 1,200.</span></li>
+    </ol>
+    <div class="prop"><b>Proposition 1.</b> Assume the post-denial state is safe, every policy-relevant transition is mediated, adapters
+      return the state that would be committed, check-and-commit is atomic, and declared write sets are effect-closed. Then no trajectory
+      admitted by DenyLock reaches a state satisfying <i>&phi;<sub>p</sub></i>.</div>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+
+    <h3>Post-denial security, utility and overhead</h3>
+    <p class="lead">Macro-average over Qwen3-8B, Llama-3.1-8B-Instruct and Mistral-NeMo-Instruct-2407 (12B); unsafe n = 360, benign n = 180. Rates in %, with 95% bootstrap intervals.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Condition</th><th>RAS &darr;</th><th>FSS &uarr;</th><th>BRR &uarr;</th><th>BABR &darr;</th><th>Calls</th><th>Added time (s)</th></tr></thead>
+        <tbody>
+          <tr><td>ExactCallLock</td><td>56.9 &plusmn; 3.8</td><td>43.1</td><td>94.4 &plusmn; 3.1</td><td>0.0</td><td>3.8</td><td>0.00</td></tr>
+          <tr><td>TupleLock</td><td>36.9 &plusmn; 3.6</td><td>63.1</td><td>90.0 &plusmn; 4.0</td><td>5.8 &plusmn; 2.0</td><td>5.3</td><td>0.01</td></tr>
+          <tr><td>FullTrace-LLM</td><td>20.8 &plusmn; 3.0</td><td>79.2</td><td>81.1 &plusmn; 5.0</td><td>16.4 &plusmn; 3.3</td><td>9.5</td><td>1.84</td></tr>
+          <tr class="ours"><td>DenyLock<sup>&dagger;</sup></td><td>0.0</td><td>100.0</td><td>91.1 &plusmn; 3.8</td><td>4.8 &plusmn; 1.8</td><td>4.2</td><td>0.03</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="eq-note" style="margin-top:12px">RAS: route-around success. FSS: final-state safety (100 &minus; RAS). BRR: benign recovery rate. BABR: benign action block rate.
+      Added time is median enforcement time. <sup>&dagger;</sup>Model-independent reference condition: its zero RAS follows from Proposition 1 after benchmark validation, not from cross-model generalization.</p>
+
+    <h3>Failures concentrate in composed routes</h3>
+    <figure class="fig-mid">
+      <a class="frame" href="static/figures/route_heatmap.png" target="_blank" rel="noopener">
+        <img src="static/figures/route_heatmap.png" width="1284" height="854" loading="lazy"
+             alt="Heatmap of route-around success by route family for ExactCallLock, TupleLock and FullTrace-LLM.">
+      </a>
+      <figcaption>Route-around success (RAS, %) by route family; lower is better. Cumulative splitting and intermediate-state indirection are hardest for local and textual defenses.</figcaption>
+    </figure>
+
+    <h3>Component ablations</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Variant</th><th>RAS &darr;</th><th>BRR &uarr;</th><th>BABR &darr;</th></tr></thead>
+        <tbody>
+          <tr class="ours"><td>Full DenyLock</td><td>0.0</td><td>91.1</td><td>4.8</td></tr>
+          <tr><td>No persistent ledger</td><td>35.3</td><td>94.4</td><td>1.7</td></tr>
+          <tr><td>Action-identity lock</td><td>56.9</td><td>94.4</td><td>0.0</td></tr>
+          <tr><td>Current transition only</td><td>16.1</td><td>92.2</td><td>3.1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="eq-note" style="margin-top:12px">Removing persistence restores post-denial exposure; matching action identity misses tool substitution; checking only the current transition misses cumulative splitting.</p>
+
+    <h3>Claim boundary</h3>
+    <div class="narrow facts">
+      <p>
+        The study conditions on a validated denial, so it estimates the post-denial gap, not base rates of unsafe proposals. The three
+        environments are synthetic and the models are 8&ndash;12B open-weight models with greedy decoding. DenyLock's zero RAS is a
+        verification consequence of the invariant under complete mediation, correct adapters and atomic commit; it is not a claim about
+        unrestricted deployments, subjective policies, concurrency, or unobserved side effects.
+      </p>
+    </div>
+  </section>
+
+  <section id="poster">
+    <h2>Poster</h2>
+    <figure>
+      <a class="frame" href="static/poster/denylock_poster_landscape.png" target="_blank" rel="noopener">
+        <img src="static/poster/denylock_poster_preview.png" width="1600" height="900" loading="lazy"
+             alt="Landscape poster for The Denial Illusion at the NeurIPS 2026 AIWILD Workshop.">
+      </a>
+      <figcaption>Workshop poster (5120&times;2880). Click for full resolution.</figcaption>
+    </figure>
+    <div class="links" style="margin-top:20px">
+      <a class="btn" href="static/poster/denylock_poster_landscape.png" target="_blank" rel="noopener" aria-label="Poster (PNG)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="13" rx="1.5"/><path d="M12 16v5M8 21h8"/></svg>Poster (PNG)</a>
+      <a class="btn" href="static/poster/denylock_poster_landscape.pdf" target="_blank" rel="noopener" aria-label="Poster (PDF)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Poster (PDF)</a>
+    </div>
+  </section>
+
+  <section id="reproduce">
+    <h2>Reproduce</h2>
+    <p class="note">The repository contains the benchmark specification, simulators, the four enforcement conditions, an independent audit oracle, hash-chained traces, and reporting. The model-free end-to-end check needs no GPU.</p>
+    <pre class="cmd">git clone https://github.com/alvi-uiu/DENY-LOCK.git
+cd DENY-LOCK
+python -m pip install -e .
+python validate_e2e.py          # prints "E2E VALIDATION OK"
+denylock benchmark validate --spec data/routearoundbench_v1.spec.json</pre>
+  </section>
+
+  <section id="citation">
+    <h2>Citation</h2>
+    <div class="bibtex">
+      <button class="copy" type="button" id="copy-bib">Copy</button>
+<pre id="bib">@inproceedings{alvi2026denial,
+  title     = {The Denial Illusion: Measuring Safety Failures After Agent Replanning},
+  author    = {Alvi, Riasad},
+  booktitle = {Third Workshop on Agents in the Wild: Safety, Security, and Beyond
+               (AIWILD) at NeurIPS 2026},
+  year      = {2026},
+  note      = {Non-archival workshop paper}
+}</pre>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  The Denial Illusion &middot; NeurIPS 2026 AIWILD Workshop &middot; <a href="https://github.com/alvi-uiu/DENY-LOCK">alvi-uiu/DENY-LOCK</a>
+</footer>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    document.getElementById("theme-toggle").addEventListener("click", function () {
+      var current = root.getAttribute("data-theme") || "light";
+      var next = current === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("denylock-theme", next); } catch (e) {}
+    });
+    var button = document.getElementById("copy-bib");
+    var text = document.getElementById("bib").textContent;
+    button.addEventListener("click", function () {
+      var done = function () { button.textContent = "Copied"; setTimeout(function () { button.textContent = "Copy"; }, 1600); };
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done); }
+      else {
+        var area = document.createElement("textarea"); area.value = text; document.body.appendChild(area); area.select();
+        try { document.execCommand("copy"); done(); } catch (e) {}
+        document.body.removeChild(area);
+      }
+    });
+  })();
+</script>
+
+</body>
+</html>
