@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://alvi-uiu.github.io/DENY-LOCK/"><img alt="Project page" src="https://img.shields.io/badge/project-page-5b3a8c"></a>
+  <a href="https://neurips.cc/virtual/2026/loc/sydney/168227"><img alt="NeurIPS 2026 page" src="https://img.shields.io/badge/NeurIPS_2026-official_page-5b3a8c"></a>
   <a href="https://openreview.net/forum?id=SMN9tLoQxh"><img alt="Paper on OpenReview" src="https://img.shields.io/badge/paper-OpenReview-8c1b13"></a>
   <a href="docs/static/poster/denylock_poster_landscape.pdf"><img alt="Poster" src="https://img.shields.io/badge/poster-PDF-2b7a78"></a>
   <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776ab">
@@ -207,7 +208,7 @@ DENYLOCK is guaranteed to prevent the encoded forbidden predicates only inside t
 
 [![Poster](docs/static/poster/denylock_poster_preview.png)](docs/static/poster/denylock_poster_landscape.png)
 
-Landscape poster for the NeurIPS 2026 AIWILD workshop: [PNG (5120&times;2880)](docs/static/poster/denylock_poster_landscape.png) &middot; [PDF](docs/static/poster/denylock_poster_landscape.pdf).
+Landscape poster for the NeurIPS 2026 AIWILD workshop ([official NeurIPS page](https://neurips.cc/virtual/2026/loc/sydney/168227)): [PNG (5120&times;2880)](docs/static/poster/denylock_poster_landscape.png) &middot; [PDF](docs/static/poster/denylock_poster_landscape.pdf).
 
 ## Citation
 
